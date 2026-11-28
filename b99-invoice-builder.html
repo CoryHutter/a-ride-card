@@ -389,6 +389,9 @@ function loadJobFromHash(){
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   if(lines.length && !confirm('Replace the current ticket (' + lines.length + ' lines) with the job for ' + (job.c || 'this customer') + '?')) return;
   lines = []; lastPrintedInv = '';
+  // editing an invoice that already went back to the Job Board keeps its number
+  editingInv = job.inv ? String(job.inv) : '';
+  if(editingInv){ $('invNo').textContent = editingInv; lastPrintedInv = editingInv; } else stampInv();
   const m = findModel(job.bike);
   if(m) selectBike(m.id);
   const bikeText = job.bike ? [job.bike.year, job.bike.make, job.bike.model].filter(Boolean).join(' ') : '';
@@ -405,10 +408,11 @@ function loadJobFromHash(){
     if(l.p === '' || l.p == null) noPrice++;
     if(/^shipping\b/i.test(d)){ ship += price * qty; return; }
     const labor = /labor|revalve|rebuild|service|lowering|install|setup|set-up/i.test(d);
-    lines.push({ pn:'JOB', d:d, price:price, qty:qty, ovr:'', tax:!labor,
+    lines.push({ pn:'JOB', d:d, price:price, qty:qty, ovr:'', tax:(l.t === 0 || l.t === 1) ? !!l.t : !labor,
                  bike:(m ? m.label : (bikeText || model.label)), fresh:true });
   });
   if(ship) $('ship').value = ship.toFixed(2);
+  if(job.disc !== undefined && job.disc !== '') $('discPct').value = job.disc;
   render();
   $('ticket').classList.add('open');
   toast('Loaded ' + (job.c || 'job') + (m ? ' \u00b7 ' + m.label : '') +
@@ -619,7 +623,7 @@ function stampInv(){ $('invNo').textContent = 'INV-' + seq; }
    The board can't be written to from here, so this copies a short code the
    board reads when it's pasted into the job's Billing tab. */
 const BOARD_URL = 'https://claude.ai/artifact/66f1RTVe1kd5RNeyD7ZAX5';
-let lastPrintedInv = '';
+let lastPrintedInv = '', editingInv = '';
 function boardCode(){
   const unit = l => (l.ovr === '' ? l.price : Number(l.ovr)) || 0;
   const out = lines.map(l => ({ d: (l.pn && l.pn !== 'JOB' && l.pn !== 'CUSTOM' ? l.pn + ' ' : '') + l.d, q: l.qty, p: +unit(l).toFixed(2), t: l.tax ? 1 : 0 }));
@@ -671,7 +675,7 @@ $('addCustom').addEventListener('click', () => {
 });
 $('clearAll').addEventListener('click', () => {
   if(lines.length && !confirm('Clear all ' + lines.length + ' lines?')) return;
-  lines = []; render();
+  lines = []; editingInv = ''; lastPrintedInv = ''; stampInv(); render();
 });
 $('exportCsv').addEventListener('click', () => {
   const esc = v => '"' + String(v).replace(/"/g,'""') + '"';
@@ -685,7 +689,7 @@ $('exportCsv').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 });
 $('printBtn').addEventListener('click', () => {
-  const bump = () => { lastPrintedInv = 'INV-' + seq; seq++; store.set('b99_seq', String(seq)); stampInv(); };
+  const bump = () => { if(editingInv){ lastPrintedInv = editingInv; return; } lastPrintedInv = 'INV-' + seq; seq++; store.set('b99_seq', String(seq)); stampInv(); };
   if(IS_IOS){ sendPdf('invoice').then(ok => { if(ok) bump(); }); return; }
   window.print(); bump();
 });
