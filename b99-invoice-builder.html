@@ -641,9 +641,26 @@ $('toBoard') && $('toBoard').addEventListener('click', async () => {
   let copied = false;
   try{ await navigator.clipboard.writeText(code); copied = true; }catch(e){}
   if(!copied){ prompt('Copy this code, then paste it on the job\'s Billing tab:', code); }
-  else toast('Invoice copied \u2014 paste it on the job\'s Billing tab');
-  setTimeout(() => { window.location.href = BOARD_URL; }, copied ? 900 : 0);
+  // Never load the board inside this page: claude.ai refuses to open inside another page
+  // (that was the "claude.ai refused to connect" error). Show a note with a button instead.
+  showBoardNote(copied);
 });
+function showBoardNote(copied){
+  let n = document.getElementById('boardNote');
+  if(!n){
+    n = document.createElement('div'); n.id = 'boardNote';
+    n.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;border:2px solid #f2c230;border-radius:12px;padding:14px 16px;max-width:92vw;width:420px;font:15px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    document.body.appendChild(n);
+  }
+  const framed = (() => { try { return window.self !== window.top; } catch(e) { return true; } })();
+  n.innerHTML = '<b style="color:#f2c230">' + (copied ? 'Invoice copied \u2713' : 'Code ready') + '</b><br>' +
+    (framed ? 'Close this and go back to the Job Board, open the job\'s <b>Billing</b> tab and paste.'
+            : 'Go back to the Job Board, open the job\'s <b>Billing</b> tab and paste.') +
+    '<div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">' +
+    '<a id="bnOpen" href="' + BOARD_URL + '" target="_blank" rel="noopener" style="background:#f2c230;color:#1a1500;padding:8px 12px;border-radius:8px;text-decoration:none;font-weight:700">Open Job Board</a>' +
+    '<button id="bnClose" style="background:#333;color:#fff;border:0;padding:8px 12px;border-radius:8px">OK</button></div>';
+  n.querySelector('#bnClose').onclick = () => n.remove();
+}
 
 $('addCustom').addEventListener('click', () => {
   const d = prompt('Description (labor, freight, shop supplies\u2026)'); if(!d) return;
