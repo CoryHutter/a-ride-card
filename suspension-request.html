@@ -528,6 +528,9 @@ function checkedValues(name){
   return Array.from(document.querySelectorAll('input[name="'+name+'"]:checked')).map(i => i.value);
 }
 
+/* ---- referral tag, carried in from the referral page (?referred=Name (CODE)) ---- */
+const REFERRED_BY = (new URLSearchParams(location.search).get("referred") || "").trim().slice(0,80);
+
 function collect(){
   const bike = makeSel.value === "Not listed" || modelSel.value === "Not listed"
     ? ($("year").value + " " + $("otherBike").value).trim()
@@ -536,6 +539,7 @@ function collect(){
   return {
     request_number: ticket,
     submitted: d.toLocaleString(),
+    referred_by: REFERRED_BY,
     name: $("name").value.trim(),
     phone: $("phone").value.trim(),
     email: $("email").value.trim(),
@@ -581,7 +585,7 @@ function handoffLink(data){
 /* ---- plain-text version, used for the email fallback and the copy button ---- */
 function asText(data){
   const label = {
-    request_number:"Request", submitted:"Submitted", name:"Name", phone:"Phone", email:"Email",
+    request_number:"Request", submitted:"Submitted", referred_by:"Referred by", name:"Name", phone:"Phone", email:"Email",
     city:"City", bike:"Bike", hours_on_suspension:"Hours on suspension",
     current_springs:"Current springs", rider_weight:"Rider weight, no gear (lbs)", rider_height:"Height",
     skill_level:"Skill", terrain:"Rides", services_wanted:"Wants", fork_check:"Fork check",
@@ -642,7 +646,8 @@ $("reqForm").addEventListener("submit", async e => {
   const data = collect();
   const link = handoffLink(data);
   if (link) data.open_in_invoice_builder = link;
-  data._subject = "Suspension request " + data.request_number + " — " + data.name + " — " + data.bike;
+  data._subject = "Suspension request " + data.request_number + " — " + data.name + " — " + data.bike
+    + (data.referred_by ? " — REFERRAL: " + data.referred_by : "");
   lastText = asText(data);
 
   const btn = $("sendBtn");
