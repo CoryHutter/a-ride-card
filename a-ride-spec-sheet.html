@@ -109,6 +109,13 @@
     .ends{grid-template-columns:1fr}
     .brand{font-size:1.9rem}
   }
+  /* desktop-width copy used to build the PDF on any screen size */
+  .pdf-render .sheet{box-shadow:none!important;padding:34px 36px!important;max-width:none!important;border-radius:0!important}
+  .pdf-render .cust{grid-template-columns:repeat(4,1fr)!important}
+  .pdf-render .cust>div{border-bottom:0!important;border-right:1.5px solid var(--line)!important}
+  .pdf-render .cust>div:last-child{border-right:0!important}
+  .pdf-render .ends{grid-template-columns:1fr 1fr!important}
+  .pdf-render .brand{font-size:2.4rem!important}
   @media print{
     @page{size:letter;margin:.45in}
     body{background:#fff}
@@ -193,7 +200,7 @@
     </fieldset>
 
     <div class="actions">
-      <button class="btn primary" id="printBtn">Print / Save PDF</button>
+      <button class="btn primary" id="printBtn">Save PDF</button>
       <button class="btn dark" id="shareBtn">Text settings</button>
       <button class="btn ghost" id="previewBtn">Preview sheet</button>
       <button class="btn ghost" id="clearBtn">Clear form</button>
@@ -307,12 +314,93 @@ $('#previewBtn').addEventListener('click', () => setView('sheet'));
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
 
-$('#printBtn').addEventListener('click', () => {
-  const n = val('name'), m = val('model');
-  const old = document.title;
-  document.title = ['A-Ride Spec', n, m].filter(Boolean).join(' - ');
-  window.print();
-  setTimeout(()=>document.title = old, 1000);
+// ---- PDF: build a real PDF file in the page (window.print() is ignored
+// by iPhone in-app browsers and home-screen shortcuts) ----
+const LIBS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+];
+function loadScript(src){
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) return res();
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error('load failed'));
+    document.head.appendChild(s);
+  });
+}
+let libsReady = null;
+function loadLibs(){ return libsReady || (libsReady = Promise.all(LIBS.map(loadScript)).catch(e => { libsReady = null; throw e; })); }
+// warm up in the background so the tap feels instant
+setTimeout(() => loadLibs().catch(()=>{}), 1500);
+
+function pdfName(){
+  return ['A-Ride Spec', val('name'), val('model')].filter(Boolean).join(' - ').replace(/[^\w .-]+/g,'') + '.pdf';
+}
+
+async function buildPdf(){
+  await loadLibs();
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  render();
+  // render a desktop-width copy of the sheet off screen
+  const host = document.createElement('div');
+  host.className = 'pdf-render';
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:816px;background:#fff;';
+  const clone = $('#sheet').cloneNode(true);
+  clone.removeAttribute('id');
+  host.appendChild(clone);
+  document.body.appendChild(host);
+  try {
+    const canvas = await html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait' });
+    const m = 0.45, pw = 8.5 - m*2, ph = 11 - m*2;
+    let w = pw, h = canvas.height * pw / canvas.width;
+    if (h > ph) { w = w * ph / h; h = ph; }          // keep it to one page
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', m + (pw - w)/2, m, w, h);
+    return new File([pdf.output('blob')], pdfName(), { type: 'application/pdf' });
+  } finally { host.remove(); }
+}
+
+function downloadFile(file){
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url; a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+const pdfBtn = $('#printBtn'), pdfLabel = pdfBtn.textContent;
+let readyFile = null, busy = false;
+
+async function sharePdf(file){
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file], title: file.name.replace(/\.pdf$/,'') });
+    return true;
+  }
+  downloadFile(file); toast('PDF saved');
+  return true;
+}
+
+pdfBtn.addEventListener('click', async () => {
+  if (busy) return;
+  // second tap after the phone asked for a fresh tap
+  if (readyFile) {
+    const f = readyFile; readyFile = null; pdfBtn.textContent = pdfLabel;
+    try { await sharePdf(f); } catch(e){ if (e.name !== 'AbortError') downloadFile(f); }
+    return;
+  }
+  busy = true; pdfBtn.textContent = 'Making PDF…'; pdfBtn.disabled = true;
+  let file;
+  try { file = await buildPdf(); }
+  catch(e){ toast('Couldn’t make the PDF — check your connection'); }
+  pdfBtn.disabled = false; busy = false; pdfBtn.textContent = pdfLabel;
+  if (!file) return;
+  try { await sharePdf(file); }
+  catch(e){
+    if (e.name === 'NotAllowedError') {          // phone wants a fresh tap to open the share sheet
+      readyFile = file; pdfBtn.textContent = 'PDF ready — tap to share';
+    } else if (e.name !== 'AbortError') { downloadFile(file); }
+  }
 });
 
 function textSummary(){
