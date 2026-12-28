@@ -307,6 +307,11 @@ function renderRiderPage(D, root) {
   function board(part, title, vals, bigs, rows, footer) {
     if (!vals) return;
     var bigList = bigs.filter(function (b) { return has(vals[b[0]]); });
+    // left and right fork oil: one row when they match, two when they differ
+    if (part === 'fork') {
+      var ol = vals.oilLevelL, or = vals.oilLevelR;
+      if (has(ol) && has(or) && String(ol) === String(or) && unit(vals, 'oilLevelL', 'mm') === unit(vals, 'oilLevelR', 'mm')) rows = rows.filter(function (r) { return r[0] !== 'oilLevelR'; }).map(function (r) { return r[0] === 'oilLevelL' ? ['oilLevelL', 'Oil level', 'mm'] : r; });
+    }
     var rowList = rows.filter(function (r) { return has(vals[r[0]]); });
     if (!bigList.length && !rowList.length && !has(vals.notes)) return;
     var b = el('div', 'board');
@@ -321,7 +326,8 @@ function renderRiderPage(D, root) {
       rowList.forEach(function (x) {
         var u = unit(vals, x[0], x[2]); var lbl = x[1];
         if (x[0] === 'spring' && u === 'PSI') lbl = 'Air pressure';
-        if (x[0] === 'oilLevel' && u === 'cc') lbl = 'Oil volume';
+        if (/^oilLevel/.test(x[0]) && u === 'cc') lbl = lbl.replace('level', 'volume');
+        if (u === 'Type in') u = '';
         var val = x[0] === 'spring' ? fmtSpring(part, vals[x[0]], u) : vals[x[0]];
         r.append(el('span', null, lbl), el('b', null, String(val) + (u ? ' ' + u : '')));
       });
@@ -331,7 +337,7 @@ function renderRiderPage(D, root) {
     if (footer && bigList.length) b.appendChild(el('div', 'foot', footer));
     wrap.appendChild(b);
   }
-  if (covers !== 'shock') board('fork', 'FORK', D.fork, [['comp', 'COMP', ''], ['reb', 'REB', '']], [['spring', 'Spring', 'N/mm'], ['oilLevel', 'Oil level', 'mm'], ['preload', 'Preload', 'mm'], ['setHeight', 'Set height', ''], ['setting', 'Setting', '']], '');
+  if (covers !== 'shock') board('fork', 'FORK', D.fork, [['comp', 'COMP', ''], ['reb', 'REB', '']], [['spring', 'Spring', 'N/mm'], ['oilLevelL', 'Oil level, left', 'mm'], ['oilLevelR', 'Oil level, right', 'mm'], ['preload', 'Preload', 'mm'], ['setHeight', 'Set height', ''], ['setting', 'Setting', '']], '');
   if (covers !== 'fork') board('shock', 'SHOCK', D.shock, [['compLow', 'LOW SPD COMP', ''], ['compHigh', 'HIGH SPD COMP', 'turns'], ['reb', 'REB', '']], [['spring', 'Spring', 'N/mm'], ['raceSag', 'Race sag', 'mm'], ['preload', 'Preload', 'mm'], ['setting', 'Setting', '']], '');
   // service log
   if (D.history && D.history.length) {
@@ -376,10 +382,14 @@ function renderHubPage(H, root) {
 (function () {
   const $ = (id) => document.getElementById(id);
   const SPRING_UNITS = ['N/mm', 'kg/mm', 'PSI'];
-  const FORK = [['model','Fork model','text','WP XACT 43 mm'],['comp','Compression','num','clicks out'],['reb','Rebound','num','clicks out'],['spring','Spring rate','num','N/mm',SPRING_UNITS],['oilLevel','Oil level','num','mm',['mm','cc']],['preload','Preload','num','mm',['mm','turns']],['setHeight','Set height','text','Flush'],['setting','Setting','text','e.g. F-12'],['notes','Fork notes','area','Special notes or reminders for the fork']];
-  const SHOCK = [['model','Shock model','text','WP XACT'],['compLow','Low speed comp','num','clicks out'],['compHigh','High speed comp','num','turns out'],['reb','Rebound','num','clicks out'],['spring','Spring rate','num','N/mm',SPRING_UNITS],['raceSag','Race sag','num','mm'],['preload','Preload','num','mm'],['setting','Setting','text','e.g. S-12'],['notes','Shock notes','area','Special notes or reminders for the shock']];
+  const TYPED = 'Type in'; // spring named by the maker's own code, like P 35, instead of a rate
+  const unitText = (u) => (u && u !== TYPED ? ' ' + u : '');
+  const FORK = [['model','Fork model','text','WP XACT 43 mm'],['comp','Compression','num','clicks out'],['reb','Rebound','num','clicks out'],['spring','Spring rate','num','N/mm',SPRING_UNITS],['oilLevelL','Left fork oil level','num','mm',['mm','cc']],['oilLevelR','Right fork oil level','num','mm',['mm','cc']],['preload','Preload','num','mm',['mm','turns']],['setHeight','Set height','text','Flush'],['setting','Setting','text','e.g. F-12'],['notes','Fork notes','area','Special notes or reminders for the fork']];
+  const SHOCK = [['model','Shock model','text','WP XACT'],['compLow','Low speed comp','num','clicks out'],['compHigh','High speed comp','num','turns out'],['reb','Rebound','num','clicks out'],['spring','Spring rate','num','N/mm',SPRING_UNITS.concat(TYPED)],['raceSag','Race sag','num','mm'],['preload','Preload','num','mm'],['setting','Setting','text','e.g. S-12'],['notes','Shock notes','area','Special notes or reminders for the shock']];
   const LABELS = { fork: 'Fork', shock: 'Shock' };
-  const niceLabel = (k, label, u) => (k === 'spring' && u === 'PSI') ? 'Air pressure' : (k === 'oilLevel' && u === 'cc') ? 'Oil volume' : label;
+  const niceLabel = (k, label, u) => (k === 'spring' && u === 'PSI') ? 'Air pressure' : (/^oilLevel/.test(k) && u === 'cc') ? label.replace('level', 'volume') : label;
+  // the spring box takes letters only when "Type in" is picked
+  const setBoxType = (inp, u) => { inp.type = u === TYPED ? 'text' : 'number'; inp.placeholder = u === TYPED ? 'e.g. P 35' : ''; };
   const fmtSpring = (part, v, u) => { const n = parseFloat(v); if (isNaN(n)) return v; if (u === 'kg/mm') return n.toFixed(part === 'fork' ? 2 : 1); if (u === 'N/mm') return n.toFixed(part === 'fork' ? 1 : 0); return v; };
   const rnd = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; const a = new Uint32Array(6); crypto.getRandomValues(a); return Array.from(a, (x) => c[x % c.length]).join(''); };
   const fmtDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -583,8 +593,14 @@ function renderHubPage(H, root) {
             if (!isNaN(n) && n >= r[0] && n <= r[1]) inp.value = fmtSpring(part, to === 'N/mm' ? n * 9.80665 : n / 9.80665, to);
           }
           sel.dataset.prev = to;
+          if (key === 'spring') setBoxType(inp, to);
+          if (key === 'oilLevelL' || key === 'oilLevelR') { // both legs always share one unit
+            const o = part + '_' + (key === 'oilLevelL' ? 'oilLevelR' : 'oilLevelL'), os = $(o + '_unit');
+            if (os.value !== to) { os.value = to; os.dispatchEvent(new Event('change')); }
+          }
           lab.firstChild.textContent = niceLabel(key, label, to); update();
         });
+        if (key === 'oilLevelR') inp.placeholder = 'Same as left';
         row.append(inp, sel); d.append(lab, row, pv);
       } else d.append(lab, inp, pv);
       fs.appendChild(d);
@@ -603,10 +619,12 @@ function renderHubPage(H, root) {
   function readPart(part, defs) {
     const o = {};
     defs.forEach(([k, , , , opts]) => { const v = $(part + '_' + k).value.trim(); if (v !== '') { o[k] = v; if (opts) o[k + 'Unit'] = $(part + '_' + k + '_unit').value; } });
+    if (o.oilLevelL && !o.oilLevelR) { o.oilLevelR = o.oilLevelL; o.oilLevelRUnit = o.oilLevelLUnit; } // right left blank = same as left
     return o;
   }
   function setPart(part, defs, vals) {
     defs.forEach(([k, label, , , opts]) => {
+      if (k === 'spring') setBoxType($(part + '_' + k), vals && vals[k + 'Unit']);
       $(part + '_' + k).value = vals && vals[k] != null ? vals[k] : '';
       if (opts) {
         const u = (vals && vals[k + 'Unit']) || opts[0];
@@ -618,7 +636,7 @@ function renderHubPage(H, root) {
   function showPrev() {
     [['fork', FORK], ['shock', SHOCK]].forEach(([part, defs]) => defs.forEach(([k, , , , opts]) => {
       const v = k === 'notes' ? '' : prev && prev[part] && prev[part][k];
-      const u = opts ? ' ' + ((prev && prev[part] && prev[part][k + 'Unit']) || opts[0]) : '';
+      const u = opts ? unitText((prev && prev[part] && prev[part][k + 'Unit']) || opts[0]) : '';
       $(part + '_' + k + '_prev').textContent = v != null && v !== '' ? 'Last time: ' + v + u : '';
     }));
   }
@@ -635,11 +653,14 @@ function renderHubPage(H, root) {
         let b = cur[part][k] != null ? String(cur[part][k]) : '';
         if (k === 'spring') { if (a) a = fmtSpring(part, a, ua); if (b) b = fmtSpring(part, b, ub); }
         if (a === b && (ua === ub || !a)) return;
-        const name = LABELS[part] + ' ' + niceLabel(k, label, ub).toLowerCase();
-        if (opts && ua !== ub) { out.push({ label: name, from: a ? a + ' ' + ua : '—', to: b ? b + ' ' + ub : '—', unit: '' }); return; }
-        out.push({ label: name, from: a || '—', to: b || '—', unit: type === 'num' ? (/click/.test(hint) ? '' : /turn/.test(hint) ? 'turns' : ub) : '' });
+        const nl = niceLabel(k, label, ub), name = /^oilLevel/.test(k) ? nl : LABELS[part] + ' ' + nl.toLowerCase();
+        if (opts && ua !== ub) { out.push({ label: name, from: a ? a + unitText(ua) : '—', to: b ? b + unitText(ub) : '—', unit: '' }); return; }
+        out.push({ label: name, from: a || '—', to: b || '—', unit: type === 'num' ? (/click/.test(hint) ? '' : /turn/.test(hint) ? 'turns' : ub === TYPED ? '' : ub) : '' });
       });
     });
+    // same change on both legs: log it once
+    const l = out.findIndex((c) => /^Left fork oil/.test(c.label)), rt = out[l + 1];
+    if (l > -1 && rt && rt.label === out[l].label.replace('Left', 'Right') && rt.from === out[l].from && rt.to === out[l].to) { out[l].label = out[l].label.replace('Left fork', 'Fork'); out.splice(l + 1, 1); }
     return out;
   }
   function slug() { return cleanSlug($('slug').value) || ($('slug').value = rnd()); }
@@ -679,6 +700,8 @@ function renderHubPage(H, root) {
   function migrate(D) {
     D.fork = Object.assign({}, D.fork); D.shock = Object.assign({}, D.shock);
     if (D.fork.height && !D.fork.setHeight) D.fork.setHeight = D.fork.height;
+    // pages made before left/right oil levels had one number for both legs
+    if (D.fork.oilLevel != null) { ['L', 'R'].forEach((x) => { if (D.fork['oilLevel' + x] == null) { D.fork['oilLevel' + x] = D.fork.oilLevel; D.fork['oilLevel' + x + 'Unit'] = D.fork.oilLevelUnit || 'mm'; } }); delete D.fork.oilLevel; delete D.fork.oilLevelUnit; }
     return D;
   }
   function loadData(D, label) {
