@@ -143,9 +143,9 @@
     <fieldset class="shock">
       <legend>Shock</legend>
       <div class="grid">
-        <div class="field has-unit"><label for="sHsc">High speed comp.</label><input id="sHsc" data-k="sHsc" inputmode="decimal"><span class="unit">turns out</span></div>
-        <div class="field has-unit"><label for="sLsc">Low speed comp.</label><input id="sLsc" data-k="sLsc" inputmode="numeric"><span class="unit">clicks out</span></div>
-        <div class="field has-unit"><label for="sReb">Rebound</label><input id="sReb" data-k="sReb" inputmode="numeric"><span class="unit">clicks out</span></div>
+        <div><label for="sHsc">High speed comp (out)</label><div class="combo wide"><input id="sHsc" data-k="sHsc" inputmode="decimal"><select id="sHscUnit" aria-label="Shock High speed comp. unit"><option value="turns">turns</option><option value="clicks">clicks</option></select></div></div>
+        <div><label for="sLsc">Low speed comp (out)</label><div class="combo wide"><input id="sLsc" data-k="sLsc" inputmode="decimal"><select id="sLscUnit" aria-label="Shock Low speed comp. unit"><option value="clicks">clicks</option><option value="turns">turns</option></select></div></div>
+        <div><label for="sReb">Rebound (out)</label><div class="combo wide"><input id="sReb" data-k="sReb" inputmode="decimal"><select id="sRebUnit" aria-label="Shock Rebound unit"><option value="clicks">clicks</option><option value="turns">turns</option></select></div></div>
         <div class="field has-unit"><label for="sRate">Spring rate</label><input id="sRate" data-k="sRate" inputmode="decimal"><span class="unit">kg/mm</span></div>
         <div class="field has-unit"><label for="sPre">Spring preload</label><input id="sPre" data-k="sPre" inputmode="decimal"><span class="unit">mm</span></div>
         <div class="field has-unit"><label for="sSag">Recommended sag</label><input id="sSag" data-k="sSag" inputmode="decimal"><span class="unit">mm race</span></div>
@@ -176,7 +176,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="setup-page.js"></script>
+<script src="setup-page.js?v=2"></script>
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const state = { forkType:'coil', fLower:'std', sLower:'std' };
@@ -194,6 +194,7 @@ function pageData(){
   d.bike = [val('year'), val('make'), val('model')].filter(Boolean).join(' ');
   d.fHeight = forkHeight();
   d.fCompU = $('#fCompUnit').value; d.fRebU = $('#fRebUnit').value; d.fOilU = $('#fOilUnit').value;
+  d.sHscU = $('#sHscUnit').value; d.sLscU = $('#sLscUnit').value; d.sRebU = $('#sRebUnit').value;
   if (state.forkType==='air') { d.air = '1'; d.fRate = d.fPre = d.fOil = ''; } else d.fAir = '';
   if (state.fLower==='low') { d.fLow = '1'; d.fLowAmt = val('fLowAmt'); }
   if (state.sLower==='low') { d.sLow = '1'; d.sLowAmt = val('sLowAmt'); }
@@ -212,7 +213,7 @@ function render(){
 }
 
 $$('[data-k]').forEach(el => el.addEventListener('input', render));
-$$('#fHeightUnit,#fOilUnit,#fCompUnit,#fRebUnit').forEach(el => el.addEventListener('change', render));
+$$('#sHscUnit,#sLscUnit,#sRebUnit,#fHeightUnit,#fOilUnit,#fCompUnit,#fRebUnit').forEach(el => el.addEventListener('change', render));
 
 $$('.seg input').forEach(r => r.addEventListener('change', () => { state[r.name] = r.value; render(); }));
 
@@ -332,7 +333,8 @@ $('#clearBtn').addEventListener('click', () => {
   $('#date').value = today();
   $('#fOilUnit').value = 'mm';
   $('#fHeightUnit').value = 'mm';
-  $('#fCompUnit').value = $('#fRebUnit').value = 'clicks';
+  $('#fCompUnit').value = $('#fRebUnit').value = $('#sLscUnit').value = $('#sRebUnit').value = 'clicks';
+  $('#sHscUnit').value = 'turns';
   $$('.seg').forEach(seg => seg.querySelector('input').checked = true);
   Object.assign(state, { forkType:'coil', fLower:'std', sLower:'std' });
   render(); toast('Form cleared');

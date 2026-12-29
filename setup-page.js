@@ -42,7 +42,7 @@
 .rp .book{display:flex;align-items:center;justify-content:center;min-height:56px;background:var(--r-dark);color:var(--r-accent);border-radius:4px;font-family:'Anton',Impact,sans-serif;font-size:22px;letter-spacing:.04em;text-decoration:none;text-align:center;padding:0 12px}`;
 
   // order matters: links already sent rely on it, so only ever add to the end
-  var KEYS = ['name','date','bike','weight','air','fComp','fCompU','fReb','fRebU','fRate','fPre','fOil','fOilU','fAir','fHeight','fLow','fLowAmt','sHsc','sLsc','sReb','sRate','sPre','sSag','sLow','sLowAmt','notes'];
+  var KEYS = ['name','date','bike','weight','air','fComp','fCompU','fReb','fRebU','fRate','fPre','fOil','fOilU','fAir','fHeight','fLow','fLowAmt','sHsc','sLsc','sReb','sRate','sPre','sSag','sLow','sLowAmt','notes','sHscU','sLscU','sRebU'];
 
   function encode(d) {
     var a = KEYS.map(function (k) { return d[k] || ''; });
@@ -109,7 +109,7 @@
         (d.air ? [['Air pressure', d.fAir, 'psi']] : [['Spring rate', d.fRate, 'kg/mm'], ['Spring preload', d.fPre, 'mm'], ['Oil level', d.fOil, d.fOilU || 'mm']])
           .concat([['Fork height in clamps', d.fHeight, 'mm']]), lowTxt(d.fLow, d.fLowAmt));
       board('SHOCK', '',
-        [['LOW COMP', d.sLsc, 'clicks'], ['HIGH COMP', d.sHsc, 'turns'], ['REBOUND', d.sReb, 'clicks']],
+        [['LOW COMP', d.sLsc, d.sLscU || 'clicks'], ['HIGH COMP', d.sHsc, d.sHscU || 'turns'], ['REBOUND', d.sReb, d.sRebU || 'clicks']],
         [['Race sag', d.sSag, 'mm'], ['Spring rate', d.sRate, 'kg/mm'], ['Spring preload', d.sPre, 'mm']], lowTxt(d.sLow, d.sLowAmt));
       if (d.notes) { var nb = el('div', 'board'), nt = el('div', 'bnote'); nt.append(el('span', null, 'NOTES'), document.createTextNode(d.notes)); nb.appendChild(nt); w.appendChild(nb); }
       w.appendChild(el('p', 'how', 'Count clicks and turns out from fully closed (turned all the way in, clockwise).'));
