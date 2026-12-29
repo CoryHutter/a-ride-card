@@ -6,6 +6,7 @@
 <title>A-Ride Suspension — Customer Spec Sheet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --ink:#22272E; --steel:#5B6B7A; --line:#D5DCE3; --panel:#EEF1F4;
@@ -75,6 +76,11 @@
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
 
+  /* phone preview; the letter-size sheet below is only used for the PDF and printing */
+  #phonePage{max-width:430px;margin:0 auto;border-radius:10px;overflow:hidden;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+  @media(min-width:1000px){#phonePage{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow-y:auto}}
+  .print-only{display:none}
+
   /* the sheet */
   .sheet{background:var(--paper);border-radius:4px;box-shadow:0 2px 14px rgba(34,39,46,.12);padding:34px 36px;max-width:820px;margin:0 auto}
   .sh-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid var(--ink);padding-bottom:12px}
@@ -123,7 +129,8 @@
   @media print{
     @page{size:letter;margin:.45in}
     body{background:#fff}
-    .bar,.form-col,.toast{display:none!important}
+    .bar,.form-col,.toast,#phonePage{display:none!important}
+    .print-only{display:block}
     .wrap{display:block;padding:0}
     .sheet-col{display:block!important}
     .sheet{box-shadow:none;padding:0;max-width:none}
@@ -205,14 +212,16 @@
 
     <div class="actions">
       <button class="btn primary" id="printBtn">Save PDF</button>
-      <button class="btn dark" id="shareBtn">Text settings</button>
-      <button class="btn ghost" id="previewBtn">Preview sheet</button>
+      <button class="btn dark" id="shareBtn">Text to customer</button>
+      <button class="btn ghost" id="previewBtn">Preview</button>
       <button class="btn ghost" id="clearBtn">Clear form</button>
     </div>
   </section>
 
   <!-- ============ SHEET ============ -->
   <section class="sheet-col">
+    <div id="phonePage"></div>
+    <div class="print-only">
     <article class="sheet" id="sheet">
       <div class="sh-head">
         <div class="brand">A-Ride<small>Suspension</small></div>
@@ -257,11 +266,13 @@
         <span>Thank you for riding A-Ride Suspension.</span>
       </div>
     </article>
+    </div>
   </section>
 </main>
 
 <div class="toast" id="toast" role="status"></div>
 
+<script src="setup-page.js"></script>
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const state = { forkType:'coil', fLower:'std', sLower:'std' };
@@ -276,6 +287,19 @@ function lowerText(end){
   if (state[end+'Lower']==='std') return 'Standard height';
   const a = val(end+'LowAmt');
   return 'Lowering / stroke reduction' + (a ? ': ' + a : '');
+}
+
+// everything the customer's page shows (their phone number stays off it)
+function pageData(){
+  const d = {};
+  ['name','date','weight','fComp','fReb','fRate','fPre','fOil','fAir','sHsc','sLsc','sReb','sRate','sPre','sSag','notes'].forEach(k => d[k] = val(k));
+  d.bike = [val('year'), val('make'), val('model')].filter(Boolean).join(' ');
+  d.fHeight = forkHeight();
+  d.fCompU = $('#fCompUnit').value; d.fRebU = $('#fRebUnit').value; d.fOilU = $('#fOilUnit').value;
+  if (state.forkType==='air') { d.air = '1'; d.fRate = d.fPre = d.fOil = ''; } else d.fAir = '';
+  if (state.fLower==='low') { d.fLow = '1'; d.fLowAmt = val('fLowAmt'); }
+  if (state.sLower==='low') { d.sLow = '1'; d.sLowAmt = val('sLowAmt'); }
+  return d;
 }
 
 function render(){
@@ -302,6 +326,8 @@ function render(){
   });
   $('[data-o="fLowerFmt"]').classList.toggle('low', state.fLower!=='std');
   $('[data-o="sLowerFmt"]').classList.toggle('low', state.sLower!=='std');
+
+  SetupPage.render('aride', pageData(), $('#phonePage'));
 
   const air = state.forkType==='air';
   $$('.coil-only').forEach(e => e.classList.toggle('hidden', air));
@@ -412,42 +438,14 @@ pdfBtn.addEventListener('click', async () => {
   }
 });
 
-function textSummary(){
-  const line = (label, v, u) => v ? `${label}: ${v} ${u}` : null;
-  const air = state.forkType==='air';
-  const bike = [val('year'),val('make'),val('model')].filter(Boolean).join(' ');
-  return [
-    'A-Ride Suspension settings',
-    [val('name'), bike].filter(Boolean).join(' – '),
-    '',
-    'FORK' + (air ? ' (air)' : ''),
-    line('Compression', val('fComp'), $('#fCompUnit').value + ' out'),
-    line('Rebound', val('fReb'), $('#fRebUnit').value + ' out'),
-    !air && line('Spring rate', val('fRate'), 'kg/mm'),
-    !air && line('Preload', val('fPre'), 'mm'),
-    !air && line('Oil level', val('fOil'), $('#fOilUnit').value),
-    air && line('Air pressure', val('fAir'), 'psi'),
-    line('Fork height', forkHeight(), 'mm'),
-    'Fork: ' + lowerText('f'),
-    '',
-    'SHOCK',
-    line('High speed comp', val('sHsc'), 'turns out'),
-    line('Low speed comp', val('sLsc'), 'clicks out'),
-    line('Rebound', val('sReb'), 'clicks out'),
-    line('Spring rate', val('sRate'), 'kg/mm'),
-    line('Preload', val('sPre'), 'mm'),
-    line('Race sag', val('sSag'), 'mm'),
-    'Shock: ' + lowerText('s'),
-    val('notes') ? '\nNotes: ' + val('notes') : null
-  ].filter(x => x !== null && x !== false).join('\n');
-}
-
 $('#shareBtn').addEventListener('click', async () => {
-  const text = textSummary();
+  const url = SetupPage.link('aride', pageData());
+  const first = val('name').split(' ')[0];
+  const text = `${first ? 'Hi ' + first + ', here' : 'Here'} are your A-Ride Suspension settings. Tap the link to see them:`;
   if (navigator.share) {
-    try { await navigator.share({ title:'A-Ride Suspension settings', text }); } catch(e){}
+    try { await navigator.share({ text, url }); } catch(e){}
   } else if (navigator.clipboard) {
-    await navigator.clipboard.writeText(text); toast('Settings copied — paste into a text');
+    await navigator.clipboard.writeText(text + ' ' + url); toast('Message and link copied — paste into a text');
   } else { toast('Sharing not available on this device'); }
 });
 
