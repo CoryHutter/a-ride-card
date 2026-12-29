@@ -340,6 +340,24 @@ $('#clearBtn').addEventListener('click', () => {
   render(); toast('Form cleared');
 });
 
+// ---- opened from the B99 job board: #job=<base64url JSON> fills in what the board already knows ----
+function fillFromJob(){
+  const m = location.hash.match(/^#job=([\w-]+)/); if (!m) return;
+  let j; try {
+    j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0))));
+  } catch(e) { toast('Couldn\u2019t read that job \u2014 fill it in by hand'); return; }
+  if (!j || typeof j !== 'object') return;
+  const b = j.bike || {};
+  Object.entries({ name:j.r, phone:j.ph, year:b.year, make:b.make, model:b.model, weight:j.w, notes:j.n })
+    .forEach(([k,v]) => { if (v != null && v !== '') document.querySelector(`[data-k="${k}"]`).value = String(v); });
+  const pick = (name, value) => { const r = document.querySelector(`input[name="${name}"][value="${value}"]`); if (r) { r.checked = true; state[name] = value; } };
+  if (j.air) pick('forkType','air');
+  if (j.fLow) pick('fLower','low');
+  if (j.sLow) pick('sLower','low');
+  toast('Filled in from the job board');
+}
+addEventListener('hashchange', () => { if (location.hash.startsWith('#job=')) location.reload(); });
+fillFromJob();
 render();
 </script>
 </body>
