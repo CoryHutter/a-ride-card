@@ -48,6 +48,7 @@
   .combo{display:flex}
   .combo input{border-radius:6px 0 0 6px;min-width:0}
   .combo select{width:auto;flex:0 0 68px;border-left:0;border-radius:0 6px 6px 0;background:var(--panel);font-weight:600;padding:9px 6px}
+  .combo.wide select{flex-basis:88px}
   textarea{min-height:80px;resize:vertical}
   .seg{display:flex;border:1.5px solid var(--line);border-radius:6px;overflow:hidden}
   .seg label{flex:1;margin:0;position:relative;cursor:pointer;color:var(--steel);font-size:1rem}
@@ -166,8 +167,8 @@
         <div class="full"><label>Fork type</label>
           <div class="seg" role="radiogroup"><label><input type="radio" name="forkType" value="coil" checked><span>Coil spring</span></label><label><input type="radio" name="forkType" value="air"><span>Air fork</span></label></div>
         </div>
-        <div class="field has-unit"><label for="fComp">Compression</label><input id="fComp" data-k="fComp" inputmode="numeric"><span class="unit">clicks out</span></div>
-        <div class="field has-unit"><label for="fReb">Rebound</label><input id="fReb" data-k="fReb" inputmode="numeric"><span class="unit">clicks out</span></div>
+        <div><label for="fComp">Compression (out)</label><div class="combo wide"><input id="fComp" data-k="fComp" inputmode="decimal"><select id="fCompUnit" aria-label="Compression unit"><option value="clicks">clicks</option><option value="turns">turns</option></select></div></div>
+        <div><label for="fReb">Rebound (out)</label><div class="combo wide"><input id="fReb" data-k="fReb" inputmode="decimal"><select id="fRebUnit" aria-label="Rebound unit"><option value="clicks">clicks</option><option value="turns">turns</option></select></div></div>
         <div class="field has-unit coil-only"><label for="fRate">Spring rate</label><input id="fRate" data-k="fRate" inputmode="decimal"><span class="unit">kg/mm</span></div>
         <div class="field has-unit coil-only"><label for="fPre">Spring preload</label><input id="fPre" data-k="fPre" inputmode="decimal"><span class="unit">mm</span></div>
         <div class="coil-only"><label for="fOil">Oil level</label><div class="combo"><input id="fOil" data-k="fOil" inputmode="decimal"><select id="fOilUnit" aria-label="Oil level unit"><option value="mm">mm</option><option value="cc">cc</option></select></div></div>
@@ -225,8 +226,8 @@
       <div class="ends">
         <div class="end fork">
           <h3>Fork <em data-o="forkTypeFmt"></em></h3>
-          <div class="row"><span class="k">Compression</span><span class="v" data-o="fComp" data-u="clicks out"></span></div>
-          <div class="row"><span class="k">Rebound</span><span class="v" data-o="fReb" data-u="clicks out"></span></div>
+          <div class="row"><span class="k">Compression</span><span class="v" data-o="fComp" data-u="clicks out" id="fCompOut"></span></div>
+          <div class="row"><span class="k">Rebound</span><span class="v" data-o="fReb" data-u="clicks out" id="fRebOut"></span></div>
           <div class="row coil-only"><span class="k">Spring rate</span><span class="v" data-o="fRate" data-u="kg/mm"></span></div>
           <div class="row coil-only"><span class="k">Spring preload</span><span class="v" data-o="fPre" data-u="mm"></span></div>
           <div class="row coil-only"><span class="k">Oil level</span><span class="v" data-o="fOil" data-u="mm" id="oilOut"></span></div>
@@ -262,8 +263,9 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const state = { forkType:'coil', fLower:'std', sLower:'std' };
 
-// default date = today
-$('#date').value = new Date().toISOString().slice(0,10);
+// default date = today, in the phone's own time zone
+function today(){ const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+$('#date').value = today();
 
 function val(k){ const el = document.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ''; }
 function lowerText(end){
@@ -283,6 +285,7 @@ function render(){
   d.sLowerFmt = 'Shock: ' + lowerText('s');
 
   $('#oilOut').dataset.u = $('#fOilUnit').value;
+  ['fComp','fReb'].forEach(k => $('#'+k+'Out').dataset.u = $('#'+k+'Unit').value + ' out');
   $('#fLowWrap').style.display = state.fLower==='low' ? 'block' : '';
   $('#sLowWrap').style.display = state.sLower==='low' ? 'block' : '';
   $$('[data-o]').forEach(el => {
@@ -300,7 +303,7 @@ function render(){
 }
 
 $$('[data-k]').forEach(el => el.addEventListener('input', render));
-$('#fOilUnit').addEventListener('change', render);
+$$('#fOilUnit,#fCompUnit,#fRebUnit').forEach(el => el.addEventListener('change', render));
 
 $$('.seg input').forEach(r => r.addEventListener('change', () => { state[r.name] = r.value; render(); }));
 
@@ -412,8 +415,8 @@ function textSummary(){
     [val('name'), bike].filter(Boolean).join(' – '),
     '',
     'FORK' + (air ? ' (air)' : ''),
-    line('Compression', val('fComp'), 'clicks out'),
-    line('Rebound', val('fReb'), 'clicks out'),
+    line('Compression', val('fComp'), $('#fCompUnit').value + ' out'),
+    line('Rebound', val('fReb'), $('#fRebUnit').value + ' out'),
     !air && line('Spring rate', val('fRate'), 'kg/mm'),
     !air && line('Preload', val('fPre'), 'mm'),
     !air && line('Oil level', val('fOil'), $('#fOilUnit').value),
@@ -445,8 +448,9 @@ $('#shareBtn').addEventListener('click', async () => {
 $('#clearBtn').addEventListener('click', () => {
   if(!confirm('Clear everything on this sheet?')) return;
   $$('[data-k]').forEach(el => el.value = '');
-  $('#date').value = new Date().toISOString().slice(0,10);
+  $('#date').value = today();
   $('#fOilUnit').value = 'mm';
+  $('#fCompUnit').value = $('#fRebUnit').value = 'clicks';
   $$('.seg').forEach(seg => seg.querySelector('input').checked = true);
   Object.assign(state, { forkType:'coil', fLower:'std', sLower:'std' });
   render(); toast('Form cleared');
