@@ -351,6 +351,14 @@ function fillFromJob(){
   Object.entries({ name:j.r, phone:j.ph, year:b.year, make:b.make, model:b.model, weight:j.w, notes:j.n })
     .forEach(([k,v]) => { if (v != null && v !== '') document.querySelector(`[data-k="${k}"]`).value = String(v); });
   const pick = (name, value) => { const r = document.querySelector(`input[name="${name}"][value="${value}"]`); if (r) { r.checked = true; state[name] = value; } };
+  // settings saved on the job
+  const st = j.s && typeof j.s === 'object' ? j.s : {};
+  ['fComp','fReb','fRate','fPre','fOil','fAir','fHeight','fLowAmt','sHsc','sLsc','sReb','sRate','sPre','sSag','sLowAmt'].forEach(k => {
+    const el = document.querySelector(`[data-k="${k}"]`); if (el && st[k] != null && st[k] !== '') el.value = String(st[k]);
+  });
+  Object.entries({ fCompU:'fCompUnit', fRebU:'fRebUnit', fOilU:'fOilUnit', fHU:'fHeightUnit', sHscU:'sHscUnit', sLscU:'sLscUnit', sRebU:'sRebUnit' }).forEach(([k,id]) => {
+    const el = $('#'+id); if (st[k] && [...el.options].some(o => o.value === st[k])) el.value = st[k];
+  });
   if (j.air) pick('forkType','air');
   if (j.fLow) pick('fLower','low');
   if (j.sLow) pick('sLower','low');
