@@ -318,7 +318,7 @@ function renderRiderPage(D, root) {
     var h = el('div', 'bhead'); h.append(el('div', 't', title), el('div', 'm', vals.model || '')); b.appendChild(h);
     if (bigList.length) {
       var g = el('div', 'bigs'); g.style.gridTemplateColumns = 'repeat(' + bigList.length + ',minmax(0,1fr))';
-      bigList.forEach(function (x) { var c = el('div', 'big'); c.appendChild(el('span', null, x[1])); var v = el('b', null, String(vals[x[0]])); if (x[2]) v.appendChild(el('small', null, x[2])); c.appendChild(v); g.appendChild(c); });
+      bigList.forEach(function (x) { var c = el('div', 'big'); c.appendChild(el('span', null, x[1])); var v = el('b', null, String(vals[x[0]])); var bu = vals[x[0] + 'Unit'] || x[2]; if (bu && (bu !== 'clicks' || x[2])) v.appendChild(el('small', null, bu)); c.appendChild(v); g.appendChild(c); });
       b.appendChild(g);
     }
     if (rowList.length) {
@@ -384,8 +384,8 @@ function renderHubPage(H, root) {
   const SPRING_UNITS = ['N/mm', 'kg/mm', 'PSI'];
   const TYPED = 'Type in'; // spring named by the maker's own code, like P 35, instead of a rate
   const unitText = (u) => (u && u !== TYPED ? ' ' + u : '');
-  const FORK = [['model','Fork model','text','WP XACT 43 mm'],['comp','Compression','num','clicks out'],['reb','Rebound','num','clicks out'],['spring','Spring rate','num','N/mm',SPRING_UNITS],['oilLevelL','Spring side oil level','num','mm',['mm','cc']],['oilLevelR','Non-spring side oil level','num','mm',['mm','cc']],['preload','Preload','num','mm',['mm','turns']],['setHeight','Set height','text','Flush'],['setting','Setting','text','e.g. F-12'],['notes','Fork notes','area','Special notes or reminders for the fork']];
-  const SHOCK = [['model','Shock model','text','WP XACT'],['compLow','Low speed comp','num','clicks out'],['compHigh','High speed comp','num','turns out'],['reb','Rebound','num','clicks out'],['spring','Spring rate','num','N/mm',SPRING_UNITS.concat(TYPED)],['raceSag','Race sag','num','mm'],['preload','Preload','num','mm'],['setting','Setting','text','e.g. S-12'],['notes','Shock notes','area','Special notes or reminders for the shock']];
+  const FORK = [['model','Fork model','text','WP XACT 43 mm'],['comp','Compression','num','clicks out',['clicks','turns']],['reb','Rebound','num','clicks out',['clicks','turns']],['spring','Spring rate','num','N/mm',SPRING_UNITS],['oilLevelL','Spring side oil level','num','mm',['mm','cc']],['oilLevelR','Non-spring side oil level','num','mm',['mm','cc']],['preload','Preload','num','mm',['mm','turns']],['setHeight','Set height','text','Flush'],['setting','Setting','text','e.g. F-12'],['notes','Fork notes','area','Special notes or reminders for the fork']];
+  const SHOCK = [['model','Shock model','text','WP XACT'],['compLow','Low speed comp','num','clicks out',['clicks','turns']],['compHigh','High speed comp','num','turns out',['turns','clicks']],['reb','Rebound','num','clicks out',['clicks','turns']],['spring','Spring rate','num','N/mm',SPRING_UNITS.concat(TYPED)],['raceSag','Race sag','num','mm'],['preload','Preload','num','mm'],['setting','Setting','text','e.g. S-12'],['notes','Shock notes','area','Special notes or reminders for the shock']];
   const LABELS = { fork: 'Fork', shock: 'Shock' };
   const niceLabel = (k, label, u) => (k === 'spring' && u === 'PSI') ? 'Air pressure' : (/^oilLevel/.test(k) && u === 'cc') ? label.replace('level', 'volume') : label;
   // the spring box takes letters only when "Type in" is picked
@@ -457,7 +457,7 @@ function renderHubPage(H, root) {
       if (mm && BIKES[mm[2]]) { year = mm[1]; make = mm[2]; model = mm[3]; extra = mm[4] || ''; }
       else { make = 'Other'; model = D.bike; }
     }
-    $('bikeYear').value = year; $('bikeMake').value = make && BIKES[make] ? make : (make ? 'Other' : '');
+    if (year && ![...$('bikeYear').options].some((o) => o.value === year)) $('bikeYear').appendChild(new Option(year, year)); $('bikeYear').value = year; $('bikeMake').value = make && BIKES[make] ? make : (make ? 'Other' : '');
     const known = BIKES[make] && BIKES[make].includes(model);
     fillModels($('bikeMake').value, known ? model : (model ? '__other' : ''));
     $('bikeOther').value = known ? '' : model; $('bikeExtra').value = extra; toggleOther();
@@ -655,7 +655,7 @@ function renderHubPage(H, root) {
         if (a === b && (ua === ub || !a)) return;
         const name = LABELS[part] + ' ' + niceLabel(k, label, ub).toLowerCase();
         if (opts && ua !== ub) { out.push({ label: name, from: a ? a + unitText(ua) : '—', to: b ? b + unitText(ub) : '—', unit: '' }); return; }
-        out.push({ label: name, from: a || '—', to: b || '—', unit: type === 'num' ? (/click/.test(hint) ? '' : /turn/.test(hint) ? 'turns' : ub === TYPED ? '' : ub) : '' });
+        out.push({ label: name, from: a || '—', to: b || '—', unit: type === 'num' ? (ub === TYPED ? '' : ub) : '' });
       });
     });
     // same change on both legs: log it once
@@ -843,7 +843,7 @@ function renderHubPage(H, root) {
     let model = b.model || '';
     if (BIKES[make]) {
       const m = norm(model);
-      const hit = BIKES[make].filter((x) => m && (m === norm(x) || m.startsWith(norm(x)))).sort((x, y) => norm(y).length - norm(x).length)[0];
+      const hit = BIKES[make].filter((x) => m && (m === norm(x) || (!b.exact && m.startsWith(norm(x))))).sort((x, y) => norm(y).length - norm(x).length)[0];
       if (hit) model = hit;
     }
     return { bikeYear: b.year ? String(b.year) : '', bikeMake: make === 'Other' ? b.make : make, bikeModel: model };
@@ -854,20 +854,38 @@ function renderHubPage(H, root) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     showTab(false);
     const finish = (msg) => { if (J.title && !$('title').value) $('title').value = J.title; update(); $('loadStatus').textContent = msg; window.scrollTo(0, 0); };
-    const code = cleanSlug(J.slug);
+    const code = cleanSlug(J.slug), from = J.from === 'log' ? 'the setup log' : 'the Job Board';
+    // settings sent along (setup log): fill only the boxes that came with a value
+    const putSettings = () => {
+      [['fork', FORK], ['shock', SHOCK]].forEach(([part, defs]) => {
+        const v = J.set && J.set[part]; if (!v) return;
+        const now = readPart(part, defs);
+        defs.forEach(([k, , , , opts]) => { if (v[k] == null || v[k] === '') return; now[k] = String(v[k]); if (opts) now[k + 'Unit'] = v[k + 'Unit'] || opts[0]; });
+        setPart(part, defs, now);
+      });
+      if (J.date) $('date').value = J.date;
+    };
     if (code) {
-      try {
-        const r = await fetch(code + '.html?t=' + Date.now(), { cache: 'no-store' });
-        if (r.ok) { const D = readData(await r.text(), 'ride-data'); if (D && D.slug) { loadData(D, ''); if (J.w) $('weight').value = J.w + ' lb'; if (J.t) $('trackType').value = J.t; finish('Return visit for ' + (D.rider || J.r || 'this rider') + ', sent from the Job Board. Update the settings, then Publish.'); return; } }
-      } catch (e) {}
+      let txt = null, known = true;
+      try { const r = await fetch(code + '.html?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) txt = await r.text(); else if (r.status !== 404) known = false; } catch (e) { known = false; }
+      // a page published a minute ago is on GitHub before it is on the site
+      if (txt == null) { try { const g = await ghGet((GH.dir ? GH.dir + '/' : '') + code + '.html'); known = true; if (g && g.content) txt = unb64(g.content); } catch (e) { if (J.set) known = false; } }
+      const D = txt && readData(txt, 'ride-data');
+      if (D && D.slug) {
+        loadData(D, ''); if (J.w) $('weight').value = J.w + ' lb'; if (J.t) $('trackType').value = J.t; putSettings();
+        finish('Return visit for ' + (D.rider || J.r || 'this rider') + ', sent from ' + from + '. ' + (J.set ? 'The latest settings are filled in. Check them, then Publish.' : 'Update the settings, then Publish.')); return;
+      }
+      if (J.set && !known) { $('loadStatus').textContent = 'Could not check if this tag already has a page. Check your signal and tap the button in the setup log again.'; return; }
     }
     clearAll();
+    if (J.set && code) $('slug').value = code;
     $('rider').value = J.r || '';
-    setBike(jobBike(J.bike));
+    setBike(jobBike(J.bike)); if (J.bike && J.bike.extra) $('bikeExtra').value = J.bike.extra;
     $('weight').value = J.w ? J.w + ' lb' : '';
     $('trackType').value = J.t || '';
+    putSettings();
     setCovers(J.cov || 'both');
-    finish('Filled in from the Job Board. Enter the fork and shock settings, then Publish.');
+    finish(J.set ? 'Filled in from the setup log. Check it, then tap Publish. After that, write the link to the tag.' : 'Filled in from the Job Board. Enter the fork and shock settings, then Publish.');
   }
   loadJobFromHash();
   window.addEventListener('hashchange', loadJobFromHash);
