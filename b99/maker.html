@@ -128,7 +128,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 
         <fieldset>
           <legend>Rider &amp; bike</legend>
-          <div class="f"><label for="rider">Rider <small>(first name or initials)</small></label><input id="rider" type="text" maxlength="40"></div>
+          <div class="f"><label for="rider">Rider <small>(first and last name)</small></label><input id="rider" type="text" maxlength="40"></div>
           <div class="f"><label for="entryId">Entry ID</label><input id="entryId" type="text" maxlength="24" placeholder="KTM85-014-B"></div>
           <div class="f"><label for="bikeYear">Year</label><select id="bikeYear"></select></div>
           <div class="f"><label for="bikeMake">Make</label><select id="bikeMake"></select></div>
@@ -872,7 +872,7 @@ function renderHubPage(H, root) {
       if (txt == null) { try { const g = await ghGet((GH.dir ? GH.dir + '/' : '') + code + '.html'); known = true; if (g && g.content) txt = unb64(g.content); } catch (e) { if (J.set) known = false; } }
       const D = txt && readData(txt, 'ride-data');
       if (D && D.slug) {
-        loadData(D, ''); if (J.w) $('weight').value = J.w + ' lb'; if (J.t) $('trackType').value = J.t; putSettings();
+        loadData(D, ''); if (J.set && J.r) $('rider').value = J.r; if (J.w) $('weight').value = J.w + ' lb'; if (J.t) $('trackType').value = J.t; putSettings();
         finish('Return visit for ' + (D.rider || J.r || 'this rider') + ', sent from ' + from + '. ' + (J.set ? 'The latest settings are filled in. Check them, then Publish.' : 'Update the settings, then Publish.')); return;
       }
       if (J.set && !known) { $('loadStatus').textContent = 'Could not check if this tag already has a page. Check your signal and tap the button in the setup log again.'; return; }
